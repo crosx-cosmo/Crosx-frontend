@@ -1,0 +1,311 @@
+import { API_BASE_URL } from "./api-client";
+
+/** Publisher DTOs consumed by the existing dashboard UI. Values come from the Express API. */
+export type CampaignCategory = "Trading" | "Investment" | "Finance" | "Insurance" | "Crypto";
+
+export type Campaign = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  category: CampaignCategory;
+  payout: number;
+  epc: number;
+  cr: number;
+  geo: string;
+  devices: string;
+  status: "Active" | "Paused";
+  approvalRate: number;
+  avgConversionDays: number;
+  description: string;
+  allowed: string[];
+  disallowed: string[];
+  clicks: number;
+  conversions: number;
+  revenue: number;
+  share: number;
+  joined: boolean;
+  landingPages: string[];
+  linkCode: string;
+  events?: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    payout: number;
+    status: "Active" | "Paused";
+    description: string;
+  }>;
+  postbackLogs?: Array<{
+    id: string;
+    event: string;
+    clickId: string;
+    ok: boolean;
+    status: number;
+    time: string;
+  }>;
+};
+
+export let CAMPAIGNS: Campaign[] = [];
+export const CATEGORIES = ["All", "Finance", "Trading", "Insurance", "Crypto"] as const;
+export let TOTAL_CAMPAIGNS_AVAILABLE = 0;
+
+export type SeriesPoint = { day: string; date: string; clicks: number; conversions: number; earnings: number };
+export type RangeKey = "today" | "7d" | "month" | "last-month";
+export let TODAY_SERIES: SeriesPoint[] = [];
+export let WEEK_SERIES: SeriesPoint[] = [];
+export let MONTH_SERIES: SeriesPoint[] = [];
+export let LAST_MONTH_SERIES: SeriesPoint[] = [];
+
+export const RANGE_OPTIONS: { key: RangeKey; label: string; caption: string }[] = [
+  { key: "today", label: "Today", caption: "Current calendar day" },
+  { key: "7d", label: "Last 7 Days", caption: "Last seven calendar days" },
+  { key: "month", label: "This Month", caption: "Current calendar month" },
+  { key: "last-month", label: "Last Month", caption: "Previous calendar month" },
+];
+
+export function seriesFor(range: RangeKey): SeriesPoint[] {
+  if (range === "today") return TODAY_SERIES;
+  if (range === "month") return MONTH_SERIES;
+  if (range === "last-month") return LAST_MONTH_SERIES;
+  return WEEK_SERIES;
+}
+
+export type AccountTotals = {
+  totalCampaigns: number;
+  activeCampaigns: number;
+  monthlyClicks: number;
+  weeklyClicks: number;
+  conversions: number;
+  weeklyConversions: number;
+  earnings: number;
+  weeklyEarnings: number;
+  pendingPayout: number;
+  paidPayout: number;
+  lastMonthEarnings: number;
+  nextPayoutDate: string;
+  uniqueClicks: number;
+  mobileShare: number;
+  desktopShare: number;
+};
+
+export let ACCOUNT_TOTALS: AccountTotals = {
+  totalCampaigns: 0,
+  activeCampaigns: 0,
+  monthlyClicks: 0,
+  weeklyClicks: 0,
+  conversions: 0,
+  weeklyConversions: 0,
+  earnings: 0,
+  weeklyEarnings: 0,
+  pendingPayout: 0,
+  paidPayout: 0,
+  lastMonthEarnings: 0,
+  nextPayoutDate: "—",
+  uniqueClicks: 0,
+  mobileShare: 0,
+  desktopShare: 0,
+};
+
+export type Activity = {
+  id: string;
+  type: "conversion" | "click" | "payout" | "join";
+  title: string;
+  campaign: string;
+  meta: string;
+  time: string;
+};
+export let RECENT_ACTIVITY: Activity[] = [];
+
+export type SubIds = Partial<Record<"x1" | "x2" | "x3" | "x4" | "x5" | "x6" | "x7" | "x8" | "x9" | "x10", string>>;
+export type ClickRecord = {
+  id: string;
+  time: string;
+  timestamp: string;
+  date: string;
+  campaign: string;
+  offerId: string;
+  device: "Mobile" | "Desktop";
+  os: string;
+  browser: string;
+  geo: string;
+  ip: string;
+  sub1: string;
+} & SubIds;
+export let CLICK_RECORDS: ClickRecord[] = [];
+
+export type ConversionRecord = {
+  id: string;
+  clickId: string;
+  campaign: string;
+  offerId: string;
+  event: string;
+  payout: number;
+  status: "Approved" | "Pending" | "Rejected";
+  date: string;
+  time: string;
+  timestamp: string;
+  device: "Mobile" | "Desktop";
+  os: string;
+  browser: string;
+  geo: string;
+  ip: string;
+  sub1: string;
+} & SubIds;
+export let CONVERSION_RECORDS: ConversionRecord[] = [];
+export let CONVERSION_TOTALS = { total: 0, approved: 0, pending: 0, rejected: 0 };
+
+export type LeadRecord = {
+  id: string;
+  campaign: string;
+  campaignSlug: string;
+  payout: number;
+  status: "Qualified" | "Pending" | "Rejected";
+  date: string;
+  event: string;
+  clickId: string;
+  transactionId: string;
+  device: string;
+  os: string;
+  geo: string;
+  city: string;
+  trafficSource: string;
+  subIds: Record<string, string>;
+  clickedAt: string;
+  leadAt: string;
+  reviewedAt: string | null;
+  qualification: string;
+};
+export let LEAD_RECORDS: LeadRecord[] = [];
+export let LEAD_TOTALS = { total: 0, qualified: 0, pending: 0, rejected: 0 };
+
+export type PostbackLog = {
+  id: string;
+  requestId: string;
+  time: string;
+  campaign: string;
+  event: "conversion" | "approved" | "rejected" | "reversal";
+  status: number;
+  ok: boolean;
+  response: string;
+  latencyMs: number;
+  url: string;
+};
+export let POSTBACK_LOGS: PostbackLog[] = [];
+export let POSTBACK_TOTALS = { total: 0, success: 0, failed: 0, successRate: 0 };
+export const POSTBACK_URL = `${API_BASE_URL}/track/postback?click_id={click_id}&event={event}&payout={payout}&status={status}`;
+export const POSTBACK_MACROS = [
+  { macro: "{click_id}", desc: "Unique CrosX click identifier" },
+  { macro: "{event}", desc: "Conversion event name" },
+  { macro: "{payout}", desc: "Payout amount for the conversion" },
+  { macro: "{status}", desc: "approved / pending / rejected" },
+  { macro: "{txn_id}", desc: "Advertiser transaction reference" },
+];
+export const POSTBACK_EVENTS = ["conversion", "approved", "rejected", "reversal"];
+
+export type WhitelistIp = { id: string; ip: string; label: string; active: boolean };
+export let INITIAL_IPS: WhitelistIp[] = [];
+export let MONTHLY_EARNINGS: Array<{ month: string; earnings: number }> = [];
+export let PENDING_BREAKDOWN: Array<{ campaign: string; amount: number }> = [];
+
+export type Invoice = { id: string; period: string; amount: number; status: "Pending" | "Paid" };
+export let INVOICES: Invoice[] = [];
+
+export type PublisherProfile = {
+  fullName: string;
+  publisherId: string;
+  email: string;
+  phone: string;
+  country: string;
+  website: string;
+  trafficSources: string[];
+  joined: string;
+};
+export let INITIAL_PROFILE: PublisherProfile = {
+  fullName: "",
+  publisherId: "",
+  email: "",
+  phone: "",
+  country: "",
+  website: "",
+  trafficSources: [],
+  joined: "—",
+};
+
+export const API_DOCS = [
+  { title: "Campaign API", desc: "List available campaigns", path: "GET /campaigns" },
+  { title: "Reports API", desc: "Read performance reports", path: "GET /reports/summary" },
+  { title: "Postback API", desc: "Receive advertiser conversions", path: "POST /track/postback" },
+];
+
+export type Notification = {
+  id: string;
+  title: string;
+  time: string;
+  read: boolean;
+  kind: "payout" | "campaign" | "conversion" | "api";
+};
+export let INITIAL_NOTIFICATIONS: Notification[] = [];
+export const NOTIFICATION_SETTINGS = [
+  { key: "campaignUpdates", label: "Campaign Updates" },
+  { key: "conversionApproved", label: "Conversion Approved" },
+  { key: "paymentUpdates", label: "Payment Updates" },
+  { key: "newCampaigns", label: "New Campaigns" },
+  { key: "weeklyReport", label: "Weekly Performance Report" },
+] as const;
+
+export type PublisherPostback = {
+  id: string;
+  campaignId: string | null;
+  url: string;
+  events: string[];
+  active: boolean;
+};
+
+export type PublisherDataSnapshot = {
+  campaigns: Campaign[];
+  postbacks: PublisherPostback[];
+  totalCampaigns: number;
+  series: Record<RangeKey, SeriesPoint[]>;
+  totals: AccountTotals;
+  activity: Activity[];
+  clicks: ClickRecord[];
+  conversions: ConversionRecord[];
+  conversionTotals: typeof CONVERSION_TOTALS;
+  leads: LeadRecord[];
+  leadTotals: typeof LEAD_TOTALS;
+  postbackLogs: PostbackLog[];
+  postbackTotals: typeof POSTBACK_TOTALS;
+  ips: WhitelistIp[];
+  monthlyEarnings: typeof MONTHLY_EARNINGS;
+  pendingBreakdown: typeof PENDING_BREAKDOWN;
+  invoices: Invoice[];
+  profile: PublisherProfile;
+  notifications: Notification[];
+};
+
+/** Applied before dashboard children mount; no fabricated fallback records are retained. */
+export function hydratePublisherData(data: PublisherDataSnapshot) {
+  CAMPAIGNS = data.campaigns;
+  TOTAL_CAMPAIGNS_AVAILABLE = data.totalCampaigns;
+  TODAY_SERIES = data.series.today;
+  WEEK_SERIES = data.series["7d"];
+  MONTH_SERIES = data.series.month;
+  LAST_MONTH_SERIES = data.series["last-month"];
+  ACCOUNT_TOTALS = data.totals;
+  RECENT_ACTIVITY = data.activity;
+  CLICK_RECORDS = data.clicks;
+  CONVERSION_RECORDS = data.conversions;
+  CONVERSION_TOTALS = data.conversionTotals;
+  LEAD_RECORDS = data.leads;
+  LEAD_TOTALS = data.leadTotals;
+  POSTBACK_LOGS = data.postbackLogs;
+  POSTBACK_TOTALS = data.postbackTotals;
+  INITIAL_IPS = data.ips;
+  MONTHLY_EARNINGS = data.monthlyEarnings;
+  PENDING_BREAKDOWN = data.pendingBreakdown;
+  INVOICES = data.invoices;
+  INITIAL_PROFILE = data.profile;
+  INITIAL_NOTIFICATIONS = data.notifications;
+}
+
+export { inr, num } from "./format";
